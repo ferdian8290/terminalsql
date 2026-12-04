@@ -98,7 +98,7 @@ async function bootstrap() {
   // Health check
   app.get('/api/health', async () => ({
     status: 'ok',
-    version: '1.5.29',
+    version: '1.5.30',
     timestamp: new Date().toISOString(),
   }));
 

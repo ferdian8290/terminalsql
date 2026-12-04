@@ -2,7 +2,7 @@
 
 > Web-based SSH Terminal · SQL Query Editor · SFTP Manager · Native Desktop App Paradigm.
 
-![Version](https://img.shields.io/badge/Version-1.5.29-purple)
+![Version](https://img.shields.io/badge/Version-1.5.30-purple)
 ![Stack](https://img.shields.io/badge/Backend-Node.js%20%2B%20Fastify-green)
 ![Stack](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-blue)
 ![Database](https://img.shields.io/badge/Engines-MySQL%20%7C%20PostgreSQL%20%7C%20ClickHouse%20%7C%20SQLite-orange)
@@ -344,6 +344,9 @@ Untuk membuat server **230** (Native) dan **151** (Docker) **kembar identik** ba
 ---
 
 ## Changelog & Version History
+
+### [v1.5.30] - 2026-12-04
+- **Universal Deep Sidebar Search**: Upgraded the left sidebar search bar (`ConnectionSidebar.tsx`) to search across connections, folders, tags, loaded database schemas, tables, foreign tables, views, materialized views, and table columns — automatically expanding matching tree branches and adding a 1-click clear (`✕`) button.
 
 ### [v1.5.29] - 2026-12-04
 - **In-App Twin Mirror Switcher (`230` ⇄ `151`)**: Added a compact server indicator & switcher dropdown in the global header (`AppShell.tsx`) showing the active node (`230 · Native` vs `151 · Docker`), live latency probing (`ms`), and 1-click failover switching if one server feels slow.

@@ -319,6 +319,33 @@ export function ConnectionSidebar({ onNewConnection, collapsed, onToggleCollapse
   }
 
   const filterText = search.toLowerCase().trim();
+
+  function getTableColumns(connId: string, dbName: string, tableName: string): any[] {
+    const schemaObj = connSchemas[connId]?.schema;
+    return (schemaObj && (schemaObj[`${dbName}.${tableName}`] || schemaObj[tableName])) || [];
+  }
+
+  function hasSchemaMatch(conn: Connection, q: string): boolean {
+    if (!q || conn.type !== 'database') return false;
+    const dbs = connSchemas[conn.id]?.databases;
+    if (!dbs || dbs.length === 0) return false;
+    for (const db of dbs) {
+      if (db.name?.toLowerCase().includes(q)) return true;
+      const allItems = [
+        ...(db.tables || []),
+        ...(db.foreignTables || []),
+        ...(db.views || []),
+        ...(db.materializedViews || []),
+      ];
+      for (const t of allItems) {
+        if (t.name?.toLowerCase().includes(q)) return true;
+        const cols = getTableColumns(conn.id, db.name, t.name);
+        if (cols.some((col: any) => col.name?.toLowerCase().includes(q))) return true;
+      }
+    }
+    return false;
+  }
+
   const filtered = useMemo(() =>
     filterText
       ? connections.filter(
@@ -326,10 +353,12 @@ export function ConnectionSidebar({ onNewConnection, collapsed, onToggleCollapse
             c.name.toLowerCase().includes(filterText) ||
             c.host.toLowerCase().includes(filterText) ||
             c.username.toLowerCase().includes(filterText) ||
-            (c.folder && c.folder.toLowerCase().includes(filterText))
+            (c.folder && c.folder.toLowerCase().includes(filterText)) ||
+            (c.tags && c.tags.some((tag) => tag.toLowerCase().includes(filterText))) ||
+            hasSchemaMatch(c, filterText)
         )
       : connections,
-    [connections, filterText]
+    [connections, filterText, connSchemas]
   );
 
   const sshConns = useMemo(() => filtered.filter((c) => c.type === 'ssh'), [filtered]);
@@ -571,7 +600,8 @@ export function ConnectionSidebar({ onNewConnection, collapsed, onToggleCollapse
       : isDb
         ? hasTab
         : tabs.some((t) => t.connectionId === conn.id && tabStatuses[t.id] === 'connected');
-    const isTreeExpanded = Boolean(expandedConnTree[conn.id]);
+    const schemaMatchesFilter = Boolean(filterText && hasSchemaMatch(conn, filterText));
+    const isTreeExpanded = Boolean(expandedConnTree[conn.id]) || schemaMatchesFilter;
     const isDragging = draggingConnId === conn.id;
 
     return (
@@ -793,9 +823,28 @@ export function ConnectionSidebar({ onNewConnection, collapsed, onToggleCollapse
                 </button>
               </div>
             ) : (
-              (connSchemas[conn.id]?.databases || []).map((db: any) => {
+              (connSchemas[conn.id]?.databases || [])
+                .filter((db: any) => {
+                  if (!filterText || !schemaMatchesFilter) return true;
+                  if (db.name?.toLowerCase().includes(filterText)) return true;
+                  const allItems = [
+                    ...(db.tables || []),
+                    ...(db.foreignTables || []),
+                    ...(db.views || []),
+                    ...(db.materializedViews || []),
+                  ];
+                  return allItems.some(
+                    (t: any) =>
+                      t.name?.toLowerCase().includes(filterText) ||
+                      getTableColumns(conn.id, db.name, t.name).some((col: any) =>
+                        col.name?.toLowerCase().includes(filterText)
+                      )
+                  );
+                })
+                .map((db: any) => {
                 const dbKey = `${conn.id}:${db.name}`;
-                const isDbExpanded = expandedDbNodes[dbKey];
+                const dbNameMatches = Boolean(filterText && db.name?.toLowerCase().includes(filterText));
+                const isDbExpanded = Boolean(expandedDbNodes[dbKey]) || (Boolean(filterText) && schemaMatchesFilter && !dbNameMatches);
 
                 return (
                   <div key={db.name}>
@@ -856,7 +905,24 @@ export function ConnectionSidebar({ onNewConnection, collapsed, onToggleCollapse
                           .filter((cat) => cat.shouldShow)
                           .map((cat) => {
                             const catKey = `${conn.id}:${db.name}:${cat.key}`;
-                            const isCatExpanded = expandedDbNodes[catKey];
+                            const filteredItems =
+                              filterText && schemaMatchesFilter && !dbNameMatches
+                                ? cat.items.filter(
+                                    (t: any) =>
+                                      t.name?.toLowerCase().includes(filterText) ||
+                                      getTableColumns(conn.id, db.name, t.name).some((col: any) =>
+                                        col.name?.toLowerCase().includes(filterText)
+                                      )
+                                  )
+                                : cat.items;
+
+                            if (filterText && schemaMatchesFilter && !dbNameMatches && filteredItems.length === 0) {
+                              return null;
+                            }
+
+                            const isCatExpanded =
+                              Boolean(expandedDbNodes[catKey]) ||
+                              (Boolean(filterText) && schemaMatchesFilter && !dbNameMatches && filteredItems.length > 0);
 
                             return (
                               <div key={cat.key}>
@@ -874,9 +940,9 @@ export function ConnectionSidebar({ onNewConnection, collapsed, onToggleCollapse
                                   />
                                   {cat.icon(isCatExpanded)}
                                   <span className="truncate font-medium text-foreground">{cat.label}</span>
-                                  {cat.items.length > 0 && (
+                                  {filteredItems.length > 0 && (
                                     <span className="text-[9px] text-muted-foreground/60 font-mono ml-auto pr-1">
-                                      {cat.items.length}
+                                      {filteredItems.length}
                                     </span>
                                   )}
                                 </div>
@@ -884,17 +950,22 @@ export function ConnectionSidebar({ onNewConnection, collapsed, onToggleCollapse
                                 {/* Items List inside this category */}
                                 {isCatExpanded && (
                                   <div className="ml-2.5 pl-1.5 border-l border-border space-y-0.5 my-0.5">
-                                    {cat.items.length === 0 ? (
+                                    {filteredItems.length === 0 ? (
                                       <div className="text-[10px] text-muted-foreground italic px-2 h-4 flex items-center">
                                         (empty)
                                       </div>
                                     ) : (
-                                      cat.items.map((t: any) => {
+                                      filteredItems.map((t: any) => {
                                         const tableKey = `${conn.id}:${db.name}:${t.name}`;
                                         const isSelectedTable = selectedTable === tableKey;
-                                        const isTableExpanded = !!expandedTables[tableKey];
-                                        const schemaObj = connSchemas[conn.id]?.schema;
-                                        const tableCols = (schemaObj && (schemaObj[`${db.name}.${t.name}`] || schemaObj[t.name])) || [];
+                                        const allCols = getTableColumns(conn.id, db.name, t.name);
+                                        const tableNameMatches = Boolean(filterText && t.name?.toLowerCase().includes(filterText));
+                                        const matchingCols = filterText
+                                          ? allCols.filter((col: any) => col.name?.toLowerCase().includes(filterText))
+                                          : allCols;
+                                        const hasColMatch = Boolean(filterText && !tableNameMatches && matchingCols.length > 0);
+                                        const tableCols = hasColMatch ? matchingCols : allCols;
+                                        const isTableExpanded = !!expandedTables[tableKey] || hasColMatch;
 
                                         return (
                                           <div key={t.name} className="flex flex-col">
@@ -1297,9 +1368,25 @@ export function ConnectionSidebar({ onNewConnection, collapsed, onToggleCollapse
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${activeCategory === 'database' ? 'databases' : activeCategory === 'ssh' ? 'servers' : 'storage'}...`}
-            className="h-6.5 text-xs pl-6 bg-muted/40 border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-ring"
+            placeholder={
+              activeCategory === 'database'
+                ? 'Search connections, schemas, tables...'
+                : activeCategory === 'ssh'
+                ? 'Search servers...'
+                : 'Search storage...'
+            }
+            className="h-6.5 text-xs pl-6 pr-6 bg-muted/40 border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-ring"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground hover:text-foreground"
+              title="Clear search"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
