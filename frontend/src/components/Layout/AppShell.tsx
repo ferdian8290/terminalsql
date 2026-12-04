@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, Component, ReactNode, ErrorInfo } from 'react';
-import { LogOut, Lock, Terminal, Plus, X, Copy, Sun, Moon, Rows2, Columns2, Menu } from 'lucide-react';
+import { LogOut, Lock, Terminal, Plus, X, Copy, Sun, Moon, Rows2, Columns2, Menu, ArrowLeftRight, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import { useAppStore, Tab } from '@/store/appStore';
 import { api } from '@/utils/api';
 import { APP_VERSION } from '@/version';
@@ -13,6 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -79,6 +82,11 @@ class TabErrorBoundary extends Component<TabErrorBoundaryProps, TabErrorBoundary
   }
 }
 
+const MIRROR_NODES = [
+  { id: '230', label: '230 · Native', host: '10.54.68.230', url: 'http://10.54.68.230:5176', desc: 'Systemd Native (:5176)' },
+  { id: '151', label: '151 · Docker', host: '10.54.68.151', url: 'http://10.54.68.151:5175', desc: 'Container Stack (:5175)' },
+] as const;
+
 export function AppShell() {
   const {
     user,
@@ -105,6 +113,37 @@ export function AppShell() {
   const [showNewModal, setShowNewModal] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+  const [mirrorStatus, setMirrorStatus] = useState<Record<string, { ok: boolean; ms?: number; checking?: boolean }>>({});
+
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const activeNode = MIRROR_NODES.find((n) => n.host === currentHost);
+
+  const probeMirrors = async () => {
+    setMirrorStatus({
+      '230': { ok: false, checking: true },
+      '151': { ok: false, checking: true },
+    });
+    await Promise.all(
+      MIRROR_NODES.map(async (node) => {
+        const start = performance.now();
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2500);
+        try {
+          await fetch(`${node.url}/api/health`, {
+            mode: 'no-cors',
+            cache: 'no-store',
+            signal: ctrl.signal,
+          });
+          const ms = Math.max(1, Math.round(performance.now() - start));
+          setMirrorStatus((prev) => ({ ...prev, [node.id]: { ok: true, ms, checking: false } }));
+        } catch {
+          setMirrorStatus((prev) => ({ ...prev, [node.id]: { ok: false, checking: false } }));
+        } finally {
+          clearTimeout(timer);
+        }
+      })
+    );
+  };
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   useEffect(() => {
@@ -297,6 +336,85 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            <DropdownMenu onOpenChange={(open) => { if (open) probeMirrors(); }}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-6 px-2 gap-1.5 text-[10.5px] font-mono border-border bg-muted/50 hover:bg-muted text-foreground"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${activeNode?.id === '230' ? 'bg-emerald-400' : activeNode?.id === '151' ? 'bg-sky-400' : 'bg-zinc-400'}`} />
+                  <span className="hidden xs:inline">{activeNode ? activeNode.label : 'Local'}</span>
+                  <ArrowLeftRight className="w-2.5 h-2.5 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60 p-1 text-xs">
+                <DropdownMenuLabel className="flex items-center justify-between px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                  <span>Twin Mirror Nodes</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      probeMirrors();
+                    }}
+                    className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                    title="Re-check latency"
+                  >
+                    <RefreshCw className={`w-2.5 h-2.5 ${Object.values(mirrorStatus).some((s) => s.checking) ? 'animate-spin text-sky-400' : ''}`} />
+                  </button>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {MIRROR_NODES.map((node) => {
+                  const isCurrent = activeNode?.id === node.id;
+                  const st = mirrorStatus[node.id];
+                  return (
+                    <DropdownMenuItem
+                      key={node.id}
+                      onClick={() => {
+                        if (!isCurrent) {
+                          window.location.href = node.url;
+                        }
+                      }}
+                      className="flex items-center justify-between gap-2 px-2 py-1.5 cursor-pointer rounded"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            st?.checking
+                              ? 'bg-amber-400 animate-pulse'
+                              : st?.ok
+                              ? 'bg-emerald-400'
+                              : st && !st.ok
+                              ? 'bg-rose-500'
+                              : node.id === '230'
+                              ? 'bg-emerald-400'
+                              : 'bg-sky-400'
+                          }`}
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-[11px] font-medium flex items-center gap-1">
+                            {node.label}
+                            {isCurrent && <Check className="w-3 h-3 text-emerald-400" />}
+                          </span>
+                          <span className="text-[9.5px] font-mono text-muted-foreground truncate">{node.desc}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {st?.checking ? (
+                          <span className="text-[9.5px] font-mono text-muted-foreground">...</span>
+                        ) : st?.ok && st.ms !== undefined ? (
+                          <span className="text-[9.5px] font-mono text-emerald-400">{st.ms}ms</span>
+                        ) : st && !st.ok ? (
+                          <span className="text-[9.5px] font-mono text-rose-400">offline</span>
+                        ) : null}
+                        {!isCurrent && <ExternalLink className="w-3 h-3 text-muted-foreground" />}
+                      </div>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <span className="text-xs text-muted-foreground font-mono hidden sm:inline-block">{user?.email}</span>
             <Separator orientation="vertical" className="h-3.5 bg-border hidden sm:inline-block" />
             <Tooltip>
