@@ -2,7 +2,7 @@
 
 > Web-based SSH Terminal · SQL Query Editor · SFTP Manager · Native Desktop App Paradigm.
 
-![Version](https://img.shields.io/badge/Version-1.5.27-purple)
+![Version](https://img.shields.io/badge/Version-1.5.28-purple)
 ![Stack](https://img.shields.io/badge/Backend-Node.js%20%2B%20Fastify-green)
 ![Stack](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-blue)
 ![Database](https://img.shields.io/badge/Engines-MySQL%20%7C%20PostgreSQL%20%7C%20ClickHouse%20%7C%20SQLite-orange)
@@ -335,9 +335,20 @@ Modul SSH Terminal dirancang dengan interaksi setingkat native desktop terminal 
 | **Service Engine** | Systemd Daemon (`terminalsql.service`) | Docker Engine & Docker Compose |
 | **Port Akses** | `5176` (Unified Web & API) | `5175` (Frontend Nginx) / `3002` (Backend API) |
 
+### Twin-Server Identical Sync (`./sync_all.sh`)
+Untuk membuat server **230** (Native) dan **151** (Docker) **kembar identik** baik dari sisi kode aplikasi maupun data SQLite terbaru:
+- `./sync_all.sh`: Deploy kode ke 230 & 151, deteksi otomatis file DB (`terminalsql.db` + `-wal`) yang paling baru, buat *online SQLite WAL snapshot* (`better-sqlite3` `.backup()`), lalu mirror ke server satunya.
+- `./sync_all.sh --data-only`: Sinkronisasi data DB saja (skip build/deploy aplikasi, aman untuk cronjob otomatis karena hash-checked dan melewati restart jika isi DB sudah identik).
+- `./sync_all.sh --master 230` atau `--master 151`: Paksa arah mirror data secara manual.
+
 ---
 
 ## Changelog & Version History
+
+### [v1.5.28] - 2026-12-04
+- **Twin-Server Identical Sync (`sync_all.sh`)**: Added automated twin synchronization across `10.54.68.230` (Native) and `10.54.68.151` (Docker) to keep both application builds and SQLite databases byte-for-byte identical.
+- **Safe Online SQLite WAL Snapshot**: Uses `better-sqlite3`'s online `.backup()` API to merge WAL pages cleanly before mirroring, comparing SHA-256 hashes to skip unnecessary restarts when both servers already match.
+- **Data-Only Fast Sync Mode**: Added `--data-only` and `--master 230|151` flags for rapid scheduled or manual database synchronization.
 
 ### [v1.5.24] - 2026-11-05
 - **Automatic Schema & Database Cache Invalidation**: Editing a database connection's target schema/database in the modal now immediately purges stale frontend caches (`connSchemas`) and broadcasts a `terminalsql:connection-updated` event.
