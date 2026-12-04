@@ -1469,7 +1469,7 @@ export function QueryEditor({ tab }: Props) {
                         placeholder="Search text..."
                         value={resultFilter}
                         onChange={(e) => setResultFilter(e.target.value)}
-                        className="h-6.5 w-36 pl-6 pr-6 text-[11px] bg-muted/60 border-border font-mono placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                        className="h-6.5 w-56 sm:w-72 md:w-80 pl-6 pr-6 text-[11px] bg-muted/60 border-border font-mono placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
                       />
                       {resultFilter && (
                         <button

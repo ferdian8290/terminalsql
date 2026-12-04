@@ -2,7 +2,7 @@
 
 > Web-based SSH Terminal · SQL Query Editor · SFTP Manager · Native Desktop App Paradigm.
 
-![Version](https://img.shields.io/badge/Version-1.5.30-purple)
+![Version](https://img.shields.io/badge/Version-1.5.31-purple)
 ![Stack](https://img.shields.io/badge/Backend-Node.js%20%2B%20Fastify-green)
 ![Stack](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-blue)
 ![Database](https://img.shields.io/badge/Engines-MySQL%20%7C%20PostgreSQL%20%7C%20ClickHouse%20%7C%20SQLite-orange)
@@ -344,6 +344,9 @@ Untuk membuat server **230** (Native) dan **151** (Docker) **kembar identik** ba
 ---
 
 ## Changelog & Version History
+
+### [v1.5.31] - 2026-12-04
+- **Wider Query Results Search Input**: Expanded the SQL results toolbar search bar (`Search text...`) from `w-36` to `w-56 sm:w-72 md:w-80` in `QueryEditor.tsx`, eliminating placeholder truncation and giving plenty of room for filtering long result values.
 
 ### [v1.5.30] - 2026-12-04
 - **Universal Deep Sidebar Search**: Upgraded the left sidebar search bar (`ConnectionSidebar.tsx`) to search across connections, folders, tags, loaded database schemas, tables, foreign tables, views, materialized views, and table columns — automatically expanding matching tree branches and adding a 1-click clear (`✕`) button.
