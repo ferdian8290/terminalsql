@@ -2,7 +2,7 @@
 
 > Web-based SSH Terminal · SQL Query Editor · SFTP Manager · Native Desktop App Paradigm.
 
-![Version](https://img.shields.io/badge/Version-1.5.31-purple)
+![Version](https://img.shields.io/badge/Version-1.5.32-purple)
 ![Stack](https://img.shields.io/badge/Backend-Node.js%20%2B%20Fastify-green)
 ![Stack](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-blue)
 ![Database](https://img.shields.io/badge/Engines-MySQL%20%7C%20PostgreSQL%20%7C%20ClickHouse%20%7C%20SQLite-orange)
@@ -344,6 +344,10 @@ Untuk membuat server **230** (Native) dan **151** (Docker) **kembar identik** ba
 ---
 
 ## Changelog & Version History
+
+### [v1.5.32] - 2026-12-07
+- **Zero-Loss Session Persistence & In-App Quick Re-Login**: Extended default JWT session duration from `8h` to `7d`. When a session expires (`401`), an in-app re-authentication modal overlays the workspace without unmounting tabs, SQL editors, or losing unsaved queries, complemented by immediate per-tab + per-connection draft persistence (`beforeunload` + `200ms` debounce).
+- **SQL Query History (Last 20 Executed Queries)**: Added a dedicated `History` button and modal in `QueryEditor.tsx` displaying the latest 20 executed queries (filterable by SQL text and scoped to This Connection or All Connections), complete with status, row count, duration, timestamp, 1-click Copy, and 1-click Load into Editor.
 
 ### [v1.5.31] - 2026-12-04
 - **Wider Query Results Search Input**: Expanded the SQL results toolbar search bar (`Search text...`) from `w-36` to `w-56 sm:w-72 md:w-80` in `QueryEditor.tsx`, eliminating placeholder truncation and giving plenty of room for filtering long result values.

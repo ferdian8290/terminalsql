@@ -3,7 +3,7 @@ import Editor from '@monaco-editor/react';
 import {
   Play, Download, RefreshCw, Loader2, CheckCircle2, AlertCircle, Search,
   Lock, Unlock, Code2, ArrowUpDown, ChevronDown, Check, Copy, Square,
-  Bookmark, Trash2, Plus, X
+  Bookmark, Trash2, Plus, X, History, Clock
 } from 'lucide-react';
 import { getDatabaseBrandIcon } from '@/components/common/DatabaseBrandIcons';
 import { api } from '@/utils/api';
@@ -285,29 +285,79 @@ export function QueryEditor({ tab }: Props) {
   const { theme, activeTabId } = useAppStore();
   const [query, setQuery] = useState(() => {
     try {
-      const draft = localStorage.getItem(`terminalsql_sqldraft_${tab.connectionId}`);
-      if (draft !== null && draft.length > 0) return draft;
+      const tabDraft = localStorage.getItem(`terminalsql_sqldraft_tab_${tab.id}`);
+      if (tabDraft !== null && tabDraft.length > 0) return tabDraft;
+      const connDraft = localStorage.getItem(`terminalsql_sqldraft_${tab.connectionId}`);
+      if (connDraft !== null && connDraft.length > 0) return connDraft;
     } catch {}
     return tab.initialQuery || '';
   });
+  const queryRef = useRef(query);
+  queryRef.current = query;
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [readOnly, setReadOnly] = useState(true);
 
-  // Auto-save draft to localStorage per connection
+  // Auto-save draft immediately per tab + per connection (survives refresh & session expiry)
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const saveDraft = (val: string) => {
       try {
-        if (query && query.trim()) {
-          localStorage.setItem(`terminalsql_sqldraft_${tab.connectionId}`, query);
+        if (val && val.trim()) {
+          localStorage.setItem(`terminalsql_sqldraft_tab_${tab.id}`, val);
+          localStorage.setItem(`terminalsql_sqldraft_${tab.connectionId}`, val);
         } else {
+          localStorage.removeItem(`terminalsql_sqldraft_tab_${tab.id}`);
           localStorage.removeItem(`terminalsql_sqldraft_${tab.connectionId}`);
         }
       } catch {}
-    }, 400);
+    };
+    const timer = setTimeout(() => saveDraft(query), 200);
     return () => clearTimeout(timer);
-  }, [query, tab.connectionId]);
+  }, [query, tab.id, tab.connectionId]);
+
+  useEffect(() => {
+    const flushDraft = () => {
+      try {
+        const val = editorRef.current ? editorRef.current.getValue() : queryRef.current;
+        if (val && val.trim()) {
+          localStorage.setItem(`terminalsql_sqldraft_tab_${tab.id}`, val);
+          localStorage.setItem(`terminalsql_sqldraft_${tab.connectionId}`, val);
+        }
+      } catch {}
+    };
+    window.addEventListener('beforeunload', flushDraft);
+    window.addEventListener('terminalsql:session-expired', flushDraft);
+    return () => {
+      flushDraft();
+      window.removeEventListener('beforeunload', flushDraft);
+      window.removeEventListener('terminalsql:session-expired', flushDraft);
+    };
+  }, [tab.id, tab.connectionId]);
+
+  // Query History states (last 20 executed queries)
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [historyItems, setHistoryItems] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyScope, setHistoryScope] = useState<'conn' | 'all'>('conn');
+  const [historySearch, setHistorySearch] = useState('');
+
+  const loadQueryHistory = useCallback(async (scope: 'conn' | 'all' = historyScope) => {
+    setLoadingHistory(true);
+    try {
+      const res = await api.database.history(scope === 'conn' ? tab.connectionId : undefined, 20);
+      setHistoryItems(res.history || []);
+    } catch {
+      setHistoryItems([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [tab.connectionId, historyScope]);
+
+  const handleOpenHistoryModal = () => {
+    setIsHistoryOpen(true);
+    loadQueryHistory(historyScope);
+  };
 
   // SQL Templates states
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -1217,7 +1267,7 @@ export function QueryEditor({ tab }: Props) {
               </button>
             </div>
 
-            {/* Right Action Buttons: Templates, Clear, Copy SQL, Run */}
+            {/* Right Action Buttons: Templates, History, Clear, Copy SQL, Run */}
             <div className="flex items-center gap-1.5 flex-wrap">
               <Button
                 variant="outline"
@@ -1233,9 +1283,21 @@ export function QueryEditor({ tab }: Props) {
               <Button
                 variant="outline"
                 size="sm"
+                onClick={handleOpenHistoryModal}
+                className="h-6.5 px-2.5 text-[11px] font-medium text-sky-400 hover:text-sky-300 border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 gap-1.5 shadow-sm transition-colors cursor-pointer"
+                title="View Last 20 Executed Queries"
+              >
+                <History className="w-3 h-3 text-sky-400" />
+                <span>History</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setQuery('');
                   try {
+                    localStorage.removeItem(`terminalsql_sqldraft_tab_${tab.id}`);
                     localStorage.removeItem(`terminalsql_sqldraft_${tab.connectionId}`);
                   } catch {}
                   if (editorRef.current) {
@@ -1917,6 +1979,148 @@ export function QueryEditor({ tab }: Props) {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Query History Modal (Last 20 Queries) */}
+      <Dialog open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
+        <DialogContent className="sm:max-w-[700px] bg-zinc-950 border-zinc-800 text-zinc-100">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-semibold flex items-center gap-2">
+              <History className="w-4 h-4 text-sky-400" />
+              Query History (Last 20)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-zinc-400">
+              Click any recent query to load it back into the editor or copy it.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+                <Input
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  placeholder="Filter history SQL..."
+                  className="h-7.5 text-xs pl-8 bg-zinc-900 border-zinc-800 font-mono"
+                />
+              </div>
+              <div className="flex items-center rounded border border-zinc-800 bg-zinc-900 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistoryScope('conn');
+                    loadQueryHistory('conn');
+                  }}
+                  className={cn(
+                    'px-2 py-1 rounded transition-colors',
+                    historyScope === 'conn' ? 'bg-sky-500/20 text-sky-300 font-medium' : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  This Connection
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistoryScope('all');
+                    loadQueryHistory('all');
+                  }}
+                  className={cn(
+                    'px-2 py-1 rounded transition-colors',
+                    historyScope === 'all' ? 'bg-sky-500/20 text-sky-300 font-medium' : 'text-zinc-400 hover:text-zinc-200'
+                  )}
+                >
+                  All Connections
+                </button>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => loadQueryHistory(historyScope)}
+                disabled={loadingHistory}
+                className="h-7.5 px-2 border-zinc-800 bg-zinc-900 hover:bg-zinc-800"
+                title="Refresh History"
+              >
+                <RefreshCw className={cn('w-3.5 h-3.5 text-sky-400', loadingHistory ? 'animate-spin' : '')} />
+              </Button>
+            </div>
+
+            <div className="max-h-[380px] overflow-y-auto space-y-1.5 pr-1">
+              {loadingHistory ? (
+                <div className="py-10 flex items-center justify-center gap-2 text-xs text-zinc-400">
+                  <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
+                  <span>Loading query history...</span>
+                </div>
+              ) : historyItems.filter((h) => !historySearch.trim() || h.query?.toLowerCase().includes(historySearch.toLowerCase())).length === 0 ? (
+                <div className="py-10 text-center text-xs text-zinc-500">
+                  No executed queries found yet.
+                </div>
+              ) : (
+                historyItems
+                  .filter((h) => !historySearch.trim() || h.query?.toLowerCase().includes(historySearch.toLowerCase()))
+                  .map((h) => (
+                    <div
+                      key={h.id}
+                      className="rounded border border-zinc-800/90 bg-zinc-900/50 hover:border-zinc-700 p-2 space-y-1.5 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                        <div className="flex items-center gap-2 text-zinc-400 font-mono">
+                          <span className={cn('w-1.5 h-1.5 rounded-full', h.status === 'error' ? 'bg-rose-500' : 'bg-emerald-500')} />
+                          <span className={h.status === 'error' ? 'text-rose-400' : 'text-emerald-400'}>
+                            {h.status === 'error' ? 'ERROR' : `${h.rowsReturned ?? 0} rows`}
+                          </span>
+                          <span>·</span>
+                          <span>{h.durationMs ?? 0}ms</span>
+                          <span>·</span>
+                          <span className="flex items-center gap-1 text-zinc-500">
+                            <Clock className="w-2.5 h-2.5" />
+                            {h.createdAt ? new Date(h.createdAt).toLocaleString() : ''}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(h.query || '');
+                              toast.success('Copied SQL');
+                            }}
+                            className="px-2 py-0.5 rounded border border-zinc-700 hover:bg-zinc-800 text-zinc-300 text-[10.5px]"
+                          >
+                            Copy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const sql = h.query || '';
+                              setQuery(sql);
+                              if (editorRef.current) {
+                                editorRef.current.setValue(sql);
+                                editorRef.current.focus();
+                              }
+                              setIsHistoryOpen(false);
+                              toast.success('Loaded query from history');
+                            }}
+                            className="px-2 py-0.5 rounded bg-sky-600/20 border border-sky-500/40 hover:bg-sky-600/30 text-sky-300 text-[10.5px] font-medium"
+                          >
+                            Load
+                          </button>
+                        </div>
+                      </div>
+                      <div className="bg-black/60 border border-zinc-800/80 rounded p-1.5 font-mono text-[11px] text-zinc-200 max-h-20 overflow-y-auto whitespace-pre-wrap select-text">
+                        {h.query}
+                      </div>
+                      {h.errorMessage && (
+                        <div className="text-[10px] text-rose-400 font-mono truncate">
+                          {h.errorMessage}
+                        </div>
+                      )}
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

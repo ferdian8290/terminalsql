@@ -20,6 +20,13 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   });
 
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/register') && !path.startsWith('/auth/me')) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('terminalsql:session-expired'));
+        }
+      } catch {}
+    }
     const err = await res.json().catch(() => ({ message: res.statusText }));
     throw new Error(err.message || err.error || 'Request failed');
   }
@@ -71,8 +78,12 @@ export const api = {
       request<{ rows: any[]; fields: string[]; rowCount: number; totalRows?: number; durationMs: number; truncated: boolean }>(
         '/db/query', { method: 'POST', body: JSON.stringify({ connectionId, query, readOnly, limit, offset, database }), signal }
       ),
-    history: (connectionId?: string) =>
-      request<{ history: any[] }>(`/db/history${connectionId ? `?connectionId=${connectionId}` : ''}`),
+    history: (connectionId?: string, pageSize = 20) => {
+      const params = new URLSearchParams();
+      if (connectionId) params.set('connectionId', connectionId);
+      params.set('pageSize', String(pageSize));
+      return request<{ history: any[] }>(`/db/history?${params.toString()}`);
+    },
     schema: (connectionId: string) =>
       request<{ databases?: any[]; tables: any[]; schema: Record<string, any[]> }>(`/db/schema/${connectionId}`),
     templates: {

@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from 'jose';
 const JWT_SECRET = new TextEncoder().encode(
   process.env.JWT_SECRET || 'fallback-dev-secret-change-in-production'
 );
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
 export interface JWTPayload {
   sub: string;      // user id
@@ -37,7 +37,7 @@ export function setAuthCookie(reply: any, token: string) {
     secure,
     sameSite: 'lax',
     path: '/',
-    maxAge: 8 * 60 * 60, // 8 hours in seconds
+    maxAge: 7 * 24 * 60 * 60, // 7 days in seconds
   });
 }
 

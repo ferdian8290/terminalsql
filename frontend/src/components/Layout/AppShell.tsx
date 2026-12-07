@@ -16,6 +16,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -114,6 +118,51 @@ export function AppShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
   const [mirrorStatus, setMirrorStatus] = useState<Record<string, { ok: boolean; ms?: number; checking?: boolean }>>({});
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [reauthPassword, setReauthPassword] = useState('');
+  const [reauthTotp, setReauthTotp] = useState('');
+  const [reauthNeedsMfa, setReauthNeedsMfa] = useState(false);
+  const [reauthLoading, setReauthLoading] = useState(false);
+  const [reauthError, setReauthError] = useState('');
+
+  useEffect(() => {
+    const onExpired = () => {
+      setSessionExpired(true);
+      setReauthError('');
+    };
+    window.addEventListener('terminalsql:session-expired', onExpired);
+    return () => window.removeEventListener('terminalsql:session-expired', onExpired);
+  }, []);
+
+  const handleQuickReauth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.email || !reauthPassword) return;
+    setReauthLoading(true);
+    setReauthError('');
+    try {
+      const res: any = await api.auth.login(user.email, reauthPassword, reauthTotp || undefined);
+      if (res?.requiresMfa) {
+        setReauthNeedsMfa(true);
+        setReauthLoading(false);
+        return;
+      }
+      if (res?.token) {
+        localStorage.setItem('terminalsql_token', res.token);
+      }
+      if (res?.user) {
+        setUser(res.user);
+      }
+      setSessionExpired(false);
+      setReauthPassword('');
+      setReauthTotp('');
+      setReauthNeedsMfa(false);
+      toast.success('Session restored — all tabs & queries preserved');
+    } catch (err: any) {
+      setReauthError(err.message || 'Authentication failed');
+    } finally {
+      setReauthLoading(false);
+    }
+  };
 
   const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
   const activeNode = MIRROR_NODES.find((n) => n.host === currentHost);
@@ -710,6 +759,76 @@ export function AppShell() {
         </footer>
 
         {showNewModal && <NewConnectionModal onClose={() => setShowNewModal(false)} />}
+
+        {/* In-App Session Expired Re-Auth Modal (Preserves all open tabs & queries) */}
+        <Dialog open={sessionExpired} onOpenChange={(open) => { if (!open && !reauthLoading) setSessionExpired(false); }}>
+          <DialogContent className="sm:max-w-[380px] bg-card border-border text-foreground">
+            <DialogHeader>
+              <DialogTitle className="text-sm font-semibold flex items-center gap-2">
+                <Lock className="w-4 h-4 text-amber-400" />
+                Session Expired — Quick Re-Login
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Your workspace, open tabs, and SQL queries are safely preserved. Enter your password to continue.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleQuickReauth} className="space-y-3 py-1">
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-muted-foreground">Account</label>
+                <Input
+                  value={user?.email || ''}
+                  disabled
+                  className="h-8 text-xs font-mono bg-muted/50 border-border"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-muted-foreground">Password</label>
+                <Input
+                  type="password"
+                  value={reauthPassword}
+                  onChange={(e) => setReauthPassword(e.target.value)}
+                  placeholder="Enter password..."
+                  autoFocus
+                  required
+                  className="h-8 text-xs bg-background border-border"
+                />
+              </div>
+              {reauthNeedsMfa && (
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-muted-foreground">2FA TOTP Code</label>
+                  <Input
+                    value={reauthTotp}
+                    onChange={(e) => setReauthTotp(e.target.value)}
+                    placeholder="6-digit code"
+                    className="h-8 text-xs font-mono bg-background border-border"
+                  />
+                </div>
+              )}
+              {reauthError && (
+                <p className="text-[11px] text-rose-400 font-medium">{reauthError}</p>
+              )}
+              <DialogFooter className="pt-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleLogout}
+                  className="h-7 text-xs text-muted-foreground"
+                >
+                  Switch Account
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={reauthLoading || !reauthPassword}
+                  className="h-7 text-xs"
+                >
+                  {reauthLoading ? 'Signing in...' : 'Continue Session'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </TooltipProvider>
   );
