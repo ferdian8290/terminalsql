@@ -1984,13 +1984,13 @@ export function QueryEditor({ tab }: Props) {
 
       {/* Query History Modal (Last 20 Queries) */}
       <Dialog open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
-        <DialogContent className="sm:max-w-[700px] bg-zinc-950 border-zinc-800 text-zinc-100">
+        <DialogContent className="sm:max-w-[700px] bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle className="text-sm font-semibold flex items-center gap-2">
-              <History className="w-4 h-4 text-sky-400" />
+            <DialogTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
+              <History className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               Query History (Last 20)
             </DialogTitle>
-            <DialogDescription className="text-xs text-zinc-400">
+            <DialogDescription className="text-xs text-muted-foreground">
               Click any recent query to load it back into the editor or copy it.
             </DialogDescription>
           </DialogHeader>
@@ -1998,15 +1998,15 @@ export function QueryEditor({ tab }: Props) {
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
                   placeholder="Filter history SQL..."
-                  className="h-7.5 text-xs pl-8 bg-zinc-900 border-zinc-800 font-mono"
+                  className="h-7.5 text-xs pl-8 bg-muted/40 border-border text-foreground placeholder:text-muted-foreground font-mono"
                 />
               </div>
-              <div className="flex items-center rounded border border-zinc-800 bg-zinc-900 p-0.5 text-[11px]">
+              <div className="flex items-center rounded border border-border bg-muted/40 p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -2015,7 +2015,9 @@ export function QueryEditor({ tab }: Props) {
                   }}
                   className={cn(
                     'px-2 py-1 rounded transition-colors',
-                    historyScope === 'conn' ? 'bg-sky-500/20 text-sky-300 font-medium' : 'text-zinc-400 hover:text-zinc-200'
+                    historyScope === 'conn'
+                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 font-medium'
+                      : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
                   This Connection
@@ -2028,7 +2030,9 @@ export function QueryEditor({ tab }: Props) {
                   }}
                   className={cn(
                     'px-2 py-1 rounded transition-colors',
-                    historyScope === 'all' ? 'bg-sky-500/20 text-sky-300 font-medium' : 'text-zinc-400 hover:text-zinc-200'
+                    historyScope === 'all'
+                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300 font-medium'
+                      : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
                   All Connections
@@ -2040,21 +2044,21 @@ export function QueryEditor({ tab }: Props) {
                 size="sm"
                 onClick={() => loadQueryHistory(historyScope)}
                 disabled={loadingHistory}
-                className="h-7.5 px-2 border-zinc-800 bg-zinc-900 hover:bg-zinc-800"
+                className="h-7.5 px-2 border-border bg-card hover:bg-muted"
                 title="Refresh History"
               >
-                <RefreshCw className={cn('w-3.5 h-3.5 text-sky-400', loadingHistory ? 'animate-spin' : '')} />
+                <RefreshCw className={cn('w-3.5 h-3.5 text-sky-600 dark:text-sky-400', loadingHistory ? 'animate-spin' : '')} />
               </Button>
             </div>
 
             <div className="max-h-[380px] overflow-y-auto space-y-1.5 pr-1">
               {loadingHistory ? (
-                <div className="py-10 flex items-center justify-center gap-2 text-xs text-zinc-400">
-                  <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
+                <div className="py-10 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="w-4 h-4 animate-spin text-sky-600 dark:text-sky-400" />
                   <span>Loading query history...</span>
                 </div>
               ) : historyItems.filter((h) => !historySearch.trim() || h.query?.toLowerCase().includes(historySearch.toLowerCase())).length === 0 ? (
-                <div className="py-10 text-center text-xs text-zinc-500">
+                <div className="py-10 text-center text-xs text-muted-foreground">
                   No executed queries found yet.
                 </div>
               ) : (
@@ -2063,18 +2067,18 @@ export function QueryEditor({ tab }: Props) {
                   .map((h) => (
                     <div
                       key={h.id}
-                      className="rounded border border-zinc-800/90 bg-zinc-900/50 hover:border-zinc-700 p-2 space-y-1.5 transition-colors"
+                      className="rounded border border-border bg-muted/25 hover:bg-muted/40 p-2 space-y-1.5 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                        <div className="flex items-center gap-2 text-zinc-400 font-mono">
+                        <div className="flex items-center gap-2 text-muted-foreground font-mono">
                           <span className={cn('w-1.5 h-1.5 rounded-full', h.status === 'error' ? 'bg-rose-500' : 'bg-emerald-500')} />
-                          <span className={h.status === 'error' ? 'text-rose-400' : 'text-emerald-400'}>
+                          <span className={h.status === 'error' ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-emerald-600 dark:text-emerald-400 font-medium'}>
                             {h.status === 'error' ? 'ERROR' : `${h.rowsReturned ?? 0} rows`}
                           </span>
                           <span>·</span>
                           <span>{h.durationMs ?? 0}ms</span>
                           <span>·</span>
-                          <span className="flex items-center gap-1 text-zinc-500">
+                          <span className="flex items-center gap-1 text-muted-foreground">
                             <Clock className="w-2.5 h-2.5" />
                             {h.createdAt ? new Date(h.createdAt).toLocaleString() : ''}
                           </span>
@@ -2086,7 +2090,7 @@ export function QueryEditor({ tab }: Props) {
                               navigator.clipboard.writeText(h.query || '');
                               toast.success('Copied SQL');
                             }}
-                            className="px-2 py-0.5 rounded border border-zinc-700 hover:bg-zinc-800 text-zinc-300 text-[10.5px]"
+                            className="px-2 py-0.5 rounded border border-border bg-card hover:bg-muted text-foreground text-[10.5px] transition-colors"
                           >
                             Copy
                           </button>
@@ -2102,17 +2106,17 @@ export function QueryEditor({ tab }: Props) {
                               setIsHistoryOpen(false);
                               toast.success('Loaded query from history');
                             }}
-                            className="px-2 py-0.5 rounded bg-sky-600/20 border border-sky-500/40 hover:bg-sky-600/30 text-sky-300 text-[10.5px] font-medium"
+                            className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300 text-[10.5px] font-medium transition-colors"
                           >
                             Load
                           </button>
                         </div>
                       </div>
-                      <div className="bg-black/60 border border-zinc-800/80 rounded p-1.5 font-mono text-[11px] text-zinc-200 max-h-20 overflow-y-auto whitespace-pre-wrap select-text">
+                      <div className="bg-background border border-border rounded p-1.5 font-mono text-[11px] text-foreground max-h-20 overflow-y-auto whitespace-pre-wrap select-text">
                         {h.query}
                       </div>
                       {h.errorMessage && (
-                        <div className="text-[10px] text-rose-400 font-mono truncate">
+                        <div className="text-[10px] text-rose-600 dark:text-rose-400 font-mono truncate">
                           {h.errorMessage}
                         </div>
                       )}

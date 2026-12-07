@@ -2,7 +2,7 @@
 
 > Web-based SSH Terminal · SQL Query Editor · SFTP Manager · Native Desktop App Paradigm.
 
-![Version](https://img.shields.io/badge/Version-1.5.32-purple)
+![Version](https://img.shields.io/badge/Version-1.5.33-purple)
 ![Stack](https://img.shields.io/badge/Backend-Node.js%20%2B%20Fastify-green)
 ![Stack](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-blue)
 ![Database](https://img.shields.io/badge/Engines-MySQL%20%7C%20PostgreSQL%20%7C%20ClickHouse%20%7C%20SQLite-orange)
@@ -344,6 +344,9 @@ Untuk membuat server **230** (Native) dan **151** (Docker) **kembar identik** ba
 ---
 
 ## Changelog & Version History
+
+### [v1.5.33] - 2026-12-07
+- **Theme-Adaptive Query History Modal**: Replaced hardcoded dark `zinc`/`black` styling inside the Query History modal (`QueryEditor.tsx`) with semantic theme tokens (`bg-card`, `bg-background`, `bg-muted/25`, `border-border`, `text-foreground`, `text-muted-foreground`), ensuring crisp contrast and clean alignment across both Light and Dark themes.
 
 ### [v1.5.32] - 2026-12-07
 - **Zero-Loss Session Persistence & In-App Quick Re-Login**: Extended default JWT session duration from `8h` to `7d`. When a session expires (`401`), an in-app re-authentication modal overlays the workspace without unmounting tabs, SQL editors, or losing unsaved queries, complemented by immediate per-tab + per-connection draft persistence (`beforeunload` + `200ms` debounce).
